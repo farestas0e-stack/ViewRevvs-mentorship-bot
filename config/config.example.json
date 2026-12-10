@@ -1,15 +1,15 @@
 {
-  "server_a_id": "",
-  "server_b_id": "",
+  "server_a_id": "1516875810206646373",
+  "server_b_id": "1560196497281130527",
   "roles": {
-    "first_purchase": "",
-    "renewal": "",
-    "mentorship_access_server_b": "",
-    "staff_server_a": ""
+    "first_purchase": "1577563152282026126",
+    "renewal": "1579793465473105950",
+    "mentorship_access_server_b": "1565786678344294581",
+    "staff_server_a": "1577045033301839993"
   },
   "purchase_links": {
-    "first_purchase": "https://example.com/first-purchase",
-    "renewal": "https://example.com/renew"
+    "first_purchase": "https://superprofile.bio/discord/6adc73a5c0a1ca00072aea50",
+    "renewal": "https://superprofile.bio/discord/6af6de5b5bc3640007e93c16"
   },
   "membership": {
     "default_duration_days": 30,
