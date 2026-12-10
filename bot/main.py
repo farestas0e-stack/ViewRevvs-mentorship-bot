@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from bot.config import load_settings
 from bot.database import Database
 from bot.views import TicketPanel,TicketControls
-from bot.workflows import ExpiryLoop,activate,log,now
+from bot.workflows import ExpiryLoop,activate,log,now,start_grace
 
 class MentorshipBot(commands.Bot):
     def __init__(self,settings,db):
@@ -24,10 +24,17 @@ class MentorshipBot(commands.Bot):
     async def on_member_update(self,before,after):
         if after.guild.id!=self.settings.server_a_id: return
         old={r.id for r in before.roles}; new={r.id for r in after.roles}
-        first=self.settings.first_role in new-old; renewal=self.settings.renewal_role in new-old
-        if first or renewal:
-            try: await activate(self,after,"renewal" if renewal else "first")
+        first_added=self.settings.first_role in new-old
+        renewal_added=self.settings.renewal_role in new-old
+        first_removed=self.settings.first_role in old-new
+        # A renewal role addition takes priority if both role changes arrive together.
+        if renewal_added or first_added:
+            try: await activate(self,after,"renewal" if renewal_added else "first")
             except Exception as e: await log(self,"errors",f"Purchase role processing failed for {after.id}: {type(e).__name__}: {e}")
+        elif first_removed and self.settings.renewal_role not in new:
+            # SuperProfile removes the original Students role when the paid term expires.
+            try: await start_grace(self,after.id)
+            except Exception as e: await log(self,"errors",f"Expiry role-removal processing failed for {after.id}: {type(e).__name__}: {e}")
     async def on_member_join(self,member):
         if member.guild.id!=self.settings.server_b_id: return
         r=await self.db.one("SELECT * FROM memberships WHERE user_id=?",(member.id,)); n=now()
