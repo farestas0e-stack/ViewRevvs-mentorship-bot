@@ -1,51 +1,39 @@
 # ViewRevvs Mentorship Bot
 
-A private Discord bot for managing mentorship applications, purchase-role detection, cross-server access, membership expiry, renewals, and staff notifications.
+A Discord bot for mentorship applications and membership access across Server A and Server B.
 
-## Planned workflow
+## Features
+- Private ticket application with first-time and renewal paths.
+- Required Whop email and Whop username collection.
+- Ticket displays the matching SuperProfile checkout link.
+- Purchase is confirmed when the matching role is added in Server A.
+- Membership duration is fixed at 30 days.
+- One-use Server B invite, configured to expire after 24 hours.
+- Active members receive the Server B access role.
+- Expiry removes the access role and starts a three-day grace period.
+- Renewal role assignment extends membership by 30 days and clears grace.
+- At the end of grace, the member is kicked from Server B.
+- Private staff logs: role-assigned, role-removed, renewals, errors.
+- SQLite-backed memberships and expiry state survive restarts.
 
-1. A student submits the application form in Server A with their Whop email, Whop username, and purchase type.
-2. The bot creates a private ticket and displays the relevant SuperProfile purchase link.
-3. SuperProfile assigns either the `Students` or `Students renewal` role in Server A.
-4. The bot detects the role assignment, records the membership, and creates a one-use Server B invite that expires after 24 hours.
-5. When the student joins Server B, the bot assigns the mentorship access role.
-6. At membership expiry, the bot removes that access role and starts a three-day grace period.
-7. A confirmed renewal restores access and updates the expiry. Otherwise, the bot removes the member from Server B after the grace period.
+## Install
+1. Python 3.12+.
+2. Run pip install -r requirements.txt.
+3. Copy .env.example to .env and set DISCORD_TOKEN.
+4. Copy config/config.example.json to config/config.json and fill all IDs and checkout URLs.
+5. Enable Server Members Intent in the Discord Developer Portal.
+6. Invite the bot to both servers with View Channels, Send Messages, Read Message History, Embed Links, Manage Channels, Create Instant Invite, Manage Roles and Kick Members. Put its role above the access role in Server B.
+7. Run python run.py.
+8. In Server A run /mentorship_setup, then /ticket_panel.
 
-## Staff channels in Server A
+## Commands
+- /mentorship_setup — create private staff log channels.
+- /ticket_panel — post the application panel.
+- /member_info — inspect a membership.
+- /member_extend — manually add 30 days.
+- /member_resync — reapply access for an active member already in Server B.
 
-- `#role-assigned`
-- `#role-removed`
-- `#renewals`
-- `#errors`
+## Configuration
+The first_purchase role, renewal role, Server B access role and Server A staff role must be IDs, not names. Both checkout links must be valid URLs. The bot treats role assignment as purchase confirmation; it does not query Whop or SuperProfile APIs directly.
 
-## Tech stack
-
-- Python 3.12+
-- discord.py 2.x
-- SQLite via aiosqlite
-- Environment variables for secrets
-- Persistent timestamps for membership scheduling
-
-## Setup
-
-1. Install Python 3.12 or newer.
-2. Clone this repository.
-3. Create a virtual environment and install dependencies:
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-4. Copy `.env.example` to `.env` and add the Discord bot token.
-5. Copy `config/config.example.json` to `config/config.json` and fill in the server, role, channel, and purchase-link IDs/values.
-6. Start the bot:
-   ```bash
-   python run.py
-   ```
-
-Do not commit `.env`, `config/config.json`, database files, or logs.
-
-## Current status
-
-Initial project scaffold only. Discord workflows and database operations will be implemented in the next development steps after the required server IDs, role IDs, channel IDs, and purchase links are configured.
+Protect config/config.json, .env and data/mentorship.sqlite3. They contain operational secrets or personal application data and must never be committed.
