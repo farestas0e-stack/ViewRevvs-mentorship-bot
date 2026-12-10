@@ -16,7 +16,9 @@ class MentorshipBot(commands.Bot):
         await self.db.open()
         await self.load_extension("bot.extensions")
         self.add_view(TicketPanel(self)); self.add_view(TicketControls(self))
-        await self.tree.sync(guild=discord.Object(id=self.settings.server_a_id))
+        guild = discord.Object(id=self.settings.server_a_id)
+        self.tree.copy_global_to(guild=guild)
+        await self.tree.sync(guild=guild)
         self.expiry.start()
     async def on_ready(self): print(f"Ready: {self.user} ({self.user.id})")
     async def on_member_update(self,before,after):
