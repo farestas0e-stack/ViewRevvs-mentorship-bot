@@ -31,6 +31,12 @@ class Commands(commands.Cog):
     async def staff(self,i):
         role=i.guild.get_role(self.bot.settings.staff_role)
         return i.user.guild_permissions.administrator or bool(role and role in i.user.roles)
+    @app_commands.command(name="mentorship_status",description="Check your own mentorship membership status.")
+    @app_commands.guild_only()
+    async def status(self,i):
+        r=await self.bot.db.one("SELECT * FROM memberships WHERE user_id=?",(i.user.id,))
+        if not r: return await i.response.send_message("No mentorship membership is registered for you yet.",ephemeral=True)
+        await i.response.send_message(f"Status: **{r['status']}**\\nMembership expiry: {ts(r['expires_at'])}\\nGrace ends: {ts(r['grace_until'])}",ephemeral=True)
     @app_commands.command(name="member_info",description="View a member's membership status.")
     @app_commands.guild_only()
     async def info(self,i,member:discord.Member):
