@@ -56,6 +56,35 @@ async def activate(bot,member,purchase_type):
         await log(bot,"renewals",f"Grace/pending removal cleared for {member.mention}. New expiry: {ts(expiry)}")
     return expiry
 
+async def start_grace(bot, user_id, expiry_value=None):
+    """Start the renewal grace period once, removing Server B access and DMing the link."""
+    n=now()
+    s=bot.settings
+    record=await bot.db.one("SELECT * FROM memberships WHERE user_id=?",(int(user_id),))
+    if not record or record["status"]!="active":
+        return False
+    until=n+s.grace_days*86400
+    await bot.db.execute("UPDATE memberships SET status='grace',grace_until=?,updated_at=? WHERE user_id=? AND status='active'",(until,n,int(user_id)))
+    guild=bot.get_guild(s.server_b_id)
+    member=await get_server_b_member(bot,guild,user_id)
+    if member:
+        role=guild.get_role(s.access_role) if guild else None
+        if role and role in member.roles:
+            try:
+                await member.remove_roles(role,reason="Source membership role expired; grace period started")
+            except discord.HTTPException as exc:
+                await log(bot,"errors",f"Could not remove Server B access role for {user_id}: {type(exc).__name__}: {exc}")
+    else:
+        await log(bot,"errors",f"Expired member {user_id} was not found in Server B; could not remove access role.")
+    expiry_value = expiry_value or record["expires_at"]
+    await log(bot,"role_removed",f"**Membership expired — grace period started**\\nMember: <@{user_id}> ({user_id})\\nExpiry: {ts(expiry_value)}\\nGrace ends: {ts(until)}")
+    try:
+        user=bot.get_user(int(user_id)) or await bot.fetch_user(int(user_id))
+        await user.send(f"Your one-month mentorship membership has expired. Your Server B access role has been removed. You have {s.grace_days} days to renew: {s.renewal_link}")
+    except discord.HTTPException as exc:
+        await log(bot,"errors",f"Could not DM expiry and renewal notice to user {user_id}: {type(exc).__name__}: {exc}")
+    return True
+
 async def on_expiry(bot):
     n=now()
     s=bot.settings
@@ -65,23 +94,7 @@ async def on_expiry(bot):
         guild=bot.get_guild(s.server_b_id)
         member=await get_server_b_member(bot,guild,uid)
         if record["status"]=="active":
-            until=n+s.grace_days*86400
-            await bot.db.execute("UPDATE memberships SET status='grace',grace_until=?,updated_at=? WHERE user_id=? AND status='active'",(until,n,uid))
-            if member:
-                role=guild.get_role(s.access_role)
-                if role and role in member.roles:
-                    try:
-                        await member.remove_roles(role,reason="Membership expired; grace period started")
-                    except discord.HTTPException as exc:
-                        await log(bot,"errors",f"Could not remove Server B access role for {uid}: {type(exc).__name__}: {exc}")
-            else:
-                await log(bot,"errors",f"Expired member {uid} was not found in Server B; could not remove access role.")
-            await log(bot,"role_removed",f"**Membership expired — grace period started**\nMember: <@{uid}> ({uid})\nExpiry: {ts(record['expires_at'])}\nGrace ends: {ts(until)}")
-            try:
-                user=bot.get_user(uid) or await bot.fetch_user(uid)
-                await user.send(f"Your one-month mentorship membership has expired. Your access role has been removed. You have {s.grace_days} days to renew: {s.renewal_link}")
-            except discord.HTTPException as exc:
-                await log(bot,"errors",f"Could not DM expiry and renewal notice to user {uid}: {type(exc).__name__}: {exc}")
+            await start_grace(bot,uid,record["expires_at"])
         else:
             if member:
                 try: await member.kick(reason="Mentorship grace period ended without renewal")
