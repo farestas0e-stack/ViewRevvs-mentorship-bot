@@ -1,3 +1,4 @@
+import asyncio
 import discord
 from bot.workflows import now
 
@@ -41,4 +42,5 @@ class TicketControls(discord.ui.View):
             return await i.response.send_message("You cannot close this ticket.",ephemeral=True)
         await self.bot.db.execute("UPDATE applications SET status='closed' WHERE channel_id=?",(i.channel_id,))
         await i.response.send_message("Ticket closed. Deleting this channel.")
-        await i.channel.delete(delay=5)
+        await asyncio.sleep(5)
+        await i.channel.delete(reason=f"Ticket closed by {i.user}")
