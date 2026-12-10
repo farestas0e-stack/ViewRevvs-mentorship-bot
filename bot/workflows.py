@@ -12,6 +12,18 @@ async def log(bot,key,message):
         try: await channel.send(message,allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException: pass
 
+async def get_server_b_member(bot, guild, user_id):
+    """Use the cache first, then the API; get_member() alone can miss uncached members."""
+    if not guild:
+        return None
+    member = guild.get_member(int(user_id))
+    if member:
+        return member
+    try:
+        return await guild.fetch_member(int(user_id))
+    except discord.NotFound:
+        return None
+
 async def activate(bot,member,purchase_type):
     s=bot.settings
     old=await bot.db.one("SELECT * FROM memberships WHERE user_id=?",(member.id,))
@@ -23,7 +35,7 @@ async def activate(bot,member,purchase_type):
       grace_until=NULL,status='active',last_type=excluded.last_type,updated_at=excluded.updated_at""",
       (member.id,start,expiry,None,"active",purchase_type,n))
     guild=bot.get_guild(s.server_b_id)
-    target=guild.get_member(member.id) if guild else None
+    target=await get_server_b_member(bot,guild,member.id)
     if target:
         role=guild.get_role(s.access_role)
         if role: await target.add_roles(role,reason="Mentorship purchase confirmed")
@@ -51,25 +63,30 @@ async def on_expiry(bot):
     for record in due:
         uid=int(record["user_id"])
         guild=bot.get_guild(s.server_b_id)
-        member=guild.get_member(uid) if guild else None
+        member=await get_server_b_member(bot,guild,uid)
         if record["status"]=="active":
             until=n+s.grace_days*86400
-            await bot.db.execute("UPDATE memberships SET status='grace',grace_until=?,updated_at=? WHERE user_id=?",(until,n,uid))
+            await bot.db.execute("UPDATE memberships SET status='grace',grace_until=?,updated_at=? WHERE user_id=? AND status='active'",(until,n,uid))
             if member:
                 role=guild.get_role(s.access_role)
                 if role and role in member.roles:
-                    await member.remove_roles(role,reason="Membership expired; grace period started")
+                    try:
+                        await member.remove_roles(role,reason="Membership expired; grace period started")
+                    except discord.HTTPException as exc:
+                        await log(bot,"errors",f"Could not remove Server B access role for {uid}: {type(exc).__name__}: {exc}")
+            else:
+                await log(bot,"errors",f"Expired member {uid} was not found in Server B; could not remove access role.")
             await log(bot,"role_removed",f"**Membership expired — grace period started**\nMember: <@{uid}> ({uid})\nExpiry: {ts(record['expires_at'])}\nGrace ends: {ts(until)}")
             try:
                 user=bot.get_user(uid) or await bot.fetch_user(uid)
                 await user.send(f"Your one-month mentorship membership has expired. Your access role has been removed. You have {s.grace_days} days to renew: {s.renewal_link}")
-            except discord.HTTPException:
-                await log(bot,"errors",f"Could not DM expiry and renewal notice to user {uid}.")
+            except discord.HTTPException as exc:
+                await log(bot,"errors",f"Could not DM expiry and renewal notice to user {uid}: {type(exc).__name__}: {exc}")
         else:
             if member:
                 try: await member.kick(reason="Mentorship grace period ended without renewal")
-                except discord.HTTPException: await log(bot,"errors",f"Could not kick expired member {uid} from Server B.")
-            await bot.db.execute("UPDATE memberships SET status='expired',updated_at=? WHERE user_id=?",(n,uid))
+                except discord.HTTPException as exc: await log(bot,"errors",f"Could not kick expired member {uid} from Server B: {type(exc).__name__}: {exc}")
+            await bot.db.execute("UPDATE memberships SET status='expired',updated_at=? WHERE user_id=? AND status='grace'",(n,uid))
             await log(bot,"role_removed",f"**Grace period ended — membership expired**\nMember: <@{uid}> ({uid})")
 
 class ExpiryLoop:
