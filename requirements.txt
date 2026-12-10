@@ -1,3 +1,1 @@
-discord.py>=2.4,<3.0
-aiosqlite>=0.20,<1.0
-python-dotenv>=1.0,<2.0
+discord.py>=2.4,<3.0\naiosqlite>=0.20,<1.0\npython-dotenv>=1.0,<2.0\n
