@@ -1,29 +1,48 @@
 import os
-
 import discord
 from discord.ext import commands
 from dotenv import load_dotenv
+from bot.config import load_settings
+from bot.database import Database
+from bot.views import TicketPanel,TicketControls
+from bot.workflows import ExpiryLoop,activate,log,now
 
+class MentorshipBot(commands.Bot):
+    def __init__(self,settings,db):
+        intents=discord.Intents.default(); intents.members=True
+        super().__init__(command_prefix="!",intents=intents)
+        self.settings=settings; self.db=db; self.expiry=ExpiryLoop(self)
+    async def setup_hook(self):
+        await self.db.open()
+        await self.load_extension("bot.cogs")
+        self.add_view(TicketPanel(self)); self.add_view(TicketControls(self))
+        await self.tree.sync(guild=discord.Object(id=self.settings.server_a_id))
+        self.expiry.start()
+    async def on_ready(self): print(f"Ready: {self.user} ({self.user.id})")
+    async def on_member_update(self,before,after):
+        if after.guild.id!=self.settings.server_a_id: return
+        old={r.id for r in before.roles}; new={r.id for r in after.roles}
+        first=self.settings.first_role in new-old; renewal=self.settings.renewal_role in new-old
+        if first or renewal:
+            try: await activate(self,after,"renewal" if renewal else "first")
+            except Exception as e: await log(self,"errors",f"Purchase role processing failed for {after.id}: {type(e).__name__}: {e}")
+    async def on_member_join(self,member):
+        if member.guild.id!=self.settings.server_b_id: return
+        r=await self.db.one("SELECT * FROM memberships WHERE user_id=?",(member.id,)); n=now()
+        if not r or r["status"]!="active" or int(r["expires_at"])<=n:
+            try: await member.kick(reason="No active mentorship membership record")
+            except discord.HTTPException: await log(self,"errors",f"Could not remove unverified Server B joiner {member.id}.")
+            return
+        role=member.guild.get_role(self.settings.access_role)
+        if role:
+            try: await member.add_roles(role,reason="Active mentorship membership")
+            except discord.HTTPException as e: await log(self,"errors",f"Could not assign access role to {member.id}: {e}")
+    async def close(self):
+        await self.db.close(); await super().close()
 
-def create_bot() -> commands.Bot:
-    intents = discord.Intents.default()
-    intents.members = True
+def run():
+    load_dotenv(); token=os.getenv("DISCORD_TOKEN")
+    if not token or token=="replace_me": raise RuntimeError("Set DISCORD_TOKEN in .env")
+    settings=load_settings(); db=Database(settings.db_path); MentorshipBot(settings,db).run(token)
 
-    return commands.Bot(command_prefix="!", intents=intents)
-
-
-def run() -> None:
-    load_dotenv()
-    token = os.getenv("DISCORD_TOKEN")
-
-    if not token or token == "replace_me":
-        raise RuntimeError(
-            "DISCORD_TOKEN is missing. Add your bot token to the .env file."
-        )
-
-    bot = create_bot()
-    bot.run(token)
-
-
-if __name__ == "__main__":
-    run()
+if __name__=="__main__": run()
