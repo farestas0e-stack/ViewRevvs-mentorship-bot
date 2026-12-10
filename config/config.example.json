@@ -4,17 +4,12 @@
   "roles": {
     "first_purchase": "",
     "renewal": "",
-    "mentorship_access_server_b": ""
-  },
-  "channels_server_a": {
-    "role_assigned": "",
-    "role_removed": "",
-    "renewals": "",
-    "errors": ""
+    "mentorship_access_server_b": "",
+    "staff_server_a": ""
   },
   "purchase_links": {
-    "first_purchase": "",
-    "renewal": ""
+    "first_purchase": "https://example.com/first-purchase",
+    "renewal": "https://example.com/renew"
   },
   "membership": {
     "default_duration_days": 30,
