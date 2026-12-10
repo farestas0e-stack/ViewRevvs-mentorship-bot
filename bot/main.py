@@ -29,9 +29,15 @@ class MentorshipBot(commands.Bot):
     async def on_member_join(self,member):
         if member.guild.id!=self.settings.server_b_id: return
         r=await self.db.one("SELECT * FROM memberships WHERE user_id=?",(member.id,)); n=now()
-        if not r or r["status"]!="active" or int(r["expires_at"])<=n:
-            try: await member.kick(reason="No active mentorship membership record")
+        if not r:
+            try: await member.kick(reason="No mentorship membership record")
             except discord.HTTPException: await log(self,"errors",f"Could not remove unverified Server B joiner {member.id}.")
+            return
+        if r["status"]=="grace" and r["grace_until"] and int(r["grace_until"])>n:
+            return
+        if r["status"]!="active" or int(r["expires_at"])<=n:
+            try: await member.kick(reason="Mentorship membership is not active")
+            except discord.HTTPException: await log(self,"errors",f"Could not remove expired Server B member {member.id}.")
             return
         role=member.guild.get_role(self.settings.access_role)
         if role:
