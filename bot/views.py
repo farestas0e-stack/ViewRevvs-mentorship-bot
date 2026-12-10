@@ -18,7 +18,7 @@ class ApplicationModal(discord.ui.Modal):
         await self.bot.db.execute("INSERT INTO applications(user_id,guild_id,channel_id,email,whop_username,purchase_type,created_at) VALUES(?,?,?,?,?,?,?)",
           (i.user.id,g.id,ch.id,str(self.email.value).strip(),str(self.username.value).strip(),self.kind,now()))
         link=self.bot.settings.first_link if self.kind=="first" else self.bot.settings.renewal_link
-        e=discord.Embed(title="Application received",description=f"Applicant: {i.user.mention}\nType: **{'First-time purchase' if self.kind=='first' else 'Renewal'}**\n\nUse the purchase link below. Access is granted after the matching SuperProfile role is assigned in Server A.",color=discord.Color.blurple())
+        e=discord.Embed(title="Application received",description=f"Applicant: {i.user.mention}\\nType: **{'First-time purchase' if self.kind=='first' else 'Renewal'}**\\n\\nUse the purchase link below. Access is granted after the matching SuperProfile role is assigned in Server A.",color=discord.Color.blurple())
         e.add_field(name="Purchase link",value=link,inline=False)
         e.add_field(name="Whop email",value=str(self.email.value).strip(),inline=True)
         e.add_field(name="Whop username",value=str(self.username.value).strip(),inline=True)
@@ -30,8 +30,6 @@ class TicketPanel(discord.ui.View):
         super().__init__(timeout=None); self.bot=bot
     @discord.ui.button(label="First-time purchase",style=discord.ButtonStyle.primary,custom_id="vr:apply:first")
     async def first(self,i,b): await i.response.send_modal(ApplicationModal(self.bot,"first"))
-    @discord.ui.button(label="Renewal",style=discord.ButtonStyle.success,custom_id="vr:apply:renewal")
-    async def renewal(self,i,b): await i.response.send_modal(ApplicationModal(self.bot,"renewal"))
 
 class TicketControls(discord.ui.View):
     def __init__(self,bot): super().__init__(timeout=None); self.bot=bot
