@@ -30,8 +30,7 @@ class MentorshipBot(commands.Bot):
         if member.guild.id!=self.settings.server_b_id: return
         r=await self.db.one("SELECT * FROM memberships WHERE user_id=?",(member.id,)); n=now()
         if not r:
-            try: await member.kick(reason="No mentorship membership record")
-            except discord.HTTPException: await log(self,"errors",f"Could not remove unverified Server B joiner {member.id}.")
+            await log(self,"errors",f"Server B joiner {member.id} has no membership record; no access role was assigned.")
             return
         if r["status"]=="grace" and r["grace_until"] and int(r["grace_until"])>n:
             return
