@@ -20,6 +20,8 @@ class ApplicationModal(discord.ui.Modal):
         link=self.bot.settings.first_link if self.kind=="first" else self.bot.settings.renewal_link
         e=discord.Embed(title="Application received",description=f"Applicant: {i.user.mention}\nType: **{'First-time purchase' if self.kind=='first' else 'Renewal'}**\n\nUse the purchase link below. Access is granted after the matching SuperProfile role is assigned in Server A.",color=discord.Color.blurple())
         e.add_field(name="Purchase link",value=link,inline=False)
+        e.add_field(name="Whop email",value=str(self.email.value).strip(),inline=True)
+        e.add_field(name="Whop username",value=str(self.username.value).strip(),inline=True)
         await ch.send(embed=e,view=TicketControls(self.bot))
         await i.followup.send(f"Private ticket created: {ch.mention}",ephemeral=True)
 
