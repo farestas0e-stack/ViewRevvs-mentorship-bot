@@ -14,7 +14,7 @@ class MentorshipBot(commands.Bot):
         self.settings=settings; self.db=db; self.expiry=ExpiryLoop(self)
     async def setup_hook(self):
         await self.db.open()
-        await self.load_extension("bot.cogs")
+        await self.load_extension("bot.extensions")
         self.add_view(TicketPanel(self)); self.add_view(TicketControls(self))
         await self.tree.sync(guild=discord.Object(id=self.settings.server_a_id))
         self.expiry.start()
