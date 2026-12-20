@@ -37,20 +37,39 @@ class MentorshipBot(commands.Bot):
             except Exception as e: await log(self,"errors",f"Expiry role-removal processing failed for {after.id}: {type(e).__name__}: {e}")
     async def on_member_join(self,member):
         if member.guild.id!=self.settings.server_b_id: return
-        r=await self.db.one("SELECT * FROM memberships WHERE user_id=?",(member.id,)); n=now()
-        if not r:
-            await log(self,"errors",f"Server B joiner {member.id} has no membership record; no access role was assigned.")
+
+        # Server A purchase roles are the source of truth for access. A missing
+        # database row must not block a verified role holder from getting access.
+        source_guild=self.get_guild(self.settings.server_a_id)
+        if not source_guild:
+            await log(self,"errors",f"Could not check Server A roles for Server B joiner {member.id}: Server A is unavailable.")
             return
-        if r["status"]=="grace" and r["grace_until"] and int(r["grace_until"])>n:
+        source_member=source_guild.get_member(member.id)
+        if source_member is None:
+            try:
+                source_member=await source_guild.fetch_member(member.id)
+            except discord.NotFound:
+                await log(self,"errors",f"Server B joiner {member.id} has no matching member in Server A; access not assigned.")
+                return
+            except discord.HTTPException as exc:
+                await log(self,"errors",f"Could not fetch Server A member {member.id}: {type(exc).__name__}: {exc}")
+                return
+
+        source_roles={r.id for r in source_member.roles}
+        if self.settings.renewal_role in source_roles:
+            purchase_type="renewal"
+        elif self.settings.first_role in source_roles:
+            purchase_type="first"
+        else:
+            await log(self,"errors",f"Server B joiner {member.id} has neither Students nor Students renewal role in Server A; access not assigned.")
             return
-        if r["status"]!="active" or int(r["expires_at"])<=n:
-            try: await member.kick(reason="Mentorship membership is not active")
-            except discord.HTTPException: await log(self,"errors",f"Could not remove expired Server B member {member.id}.")
-            return
-        role=member.guild.get_role(self.settings.access_role)
-        if role:
-            try: await member.add_roles(role,reason="Active mentorship membership")
-            except discord.HTTPException as e: await log(self,"errors",f"Could not assign access role to {member.id}: {e}")
+
+        try:
+            # Rebuild/synchronize the membership record from the authoritative
+            # Server A role and grant Server B access.
+            await activate(self,source_member,purchase_type)
+        except Exception as exc:
+            await log(self,"errors",f"Could not activate Server B joiner {member.id} from Server A role: {type(exc).__name__}: {exc}")
     async def close(self):
         await self.db.close(); await super().close()
 
