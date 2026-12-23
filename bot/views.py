@@ -31,7 +31,7 @@ class TicketPanel(discord.ui.View):
         super().__init__(timeout=None); self.bot=bot
     @discord.ui.button(label="First-time purchase",style=discord.ButtonStyle.primary,custom_id="vr:apply:first")
     async def first(self,i,b):
-        message="Mentorship tickets and purchases are temporarily paused. Mentorship can't be bought right now. Please try again later."
+        message="Mentorship purchases are currently paused. We'll inform you when mentorship opens again."
         try:
             await i.user.send(message)
             await i.response.send_message("I've sent you a DM with the current purchase status.",ephemeral=True)
