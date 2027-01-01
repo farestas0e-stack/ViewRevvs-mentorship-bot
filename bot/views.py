@@ -31,15 +31,7 @@ class TicketPanel(discord.ui.View):
         super().__init__(timeout=None); self.bot=bot
     @discord.ui.button(label="First-time purchase",style=discord.ButtonStyle.primary,custom_id="vr:apply:first")
     async def first(self,i,b):
-        message="Mentorship purchases are currently paused. We'll inform you when mentorship opens again."
-        try:
-            await i.user.send(message)
-            await i.response.send_message("I've sent you a DM with the current purchase status.",ephemeral=True)
-        except discord.Forbidden:
-            await i.response.send_message("Mentorship purchases are temporarily paused. I couldn't DM you, so please check your Discord message settings.",ephemeral=True)
-        except discord.HTTPException as exc:
-            await i.response.send_message("Mentorship purchases are temporarily paused. Please try again later.",ephemeral=True)
-            await log(self.bot,"errors",f"Could not send purchase-paused DM to {i.user.id}: {type(exc).__name__}: {exc}")
+        await i.response.send_modal(ApplicationModal(self.bot,"first"))
 
 class TicketControls(discord.ui.View):
     def __init__(self,bot): super().__init__(timeout=None); self.bot=bot
